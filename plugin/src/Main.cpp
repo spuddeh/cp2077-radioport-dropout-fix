@@ -2,7 +2,7 @@
 // Mod Name: Radioport Dropout Fix
 // Author: Spuddeh
 // Description: Stops the Radioport going silent while a passing car is tuned to the same station.
-// File Version: 1.3.0
+// File Version: 1.4.0
 // Credits: RED4ext by WopsS.
 // ======================================================================================
 //
@@ -18,7 +18,9 @@
 //
 // The fix is one instruction in the rebuild loop. `mov r15b, al` carries the tag test's answer into
 // the choice; `xor r15b, r15b` makes every receiver untagged, so the nearest one represents its
-// station and the Radioport, on the player, always wins for the station it is on.
+// station and the Radioport, on the player, always wins for the station it is on. Game 2.51 compares the
+// receiver's tag four times instead of storing one answer, so there the tag itself is cleared as it is loaded:
+// `mov r15, [rcx+0xe0]` becomes `xor r15d, r15d`.
 //
 // **The function is resolved by RED4ext hash and every byte is verified before any is written.**
 // A different game build fails the check and nothing is patched, with a log line saying so.
@@ -56,6 +58,32 @@ constexpr size_t kSite = 0x147;
 constexpr uint8_t kExpected[] = {0x49, 0x8B, 0x10, 0x49, 0x8B, 0xC8, 0x44, 0x8A, 0xF8, 0xFF, 0x52, 0x50};
 constexpr size_t kPatchAt = 0x14d;
 constexpr uint8_t kPatched[] = {0x45, 0x30, 0xFF};  // xor r15b, r15b
+
+// Game 2.51's copy of the function. r15 holds the receiver's tag for this loop's compares and nothing else.
+//   +0x26c  4C 8B B9 E0 00 00 00  mov r15, [rcx+0xe0]   the receiver's tag
+//   +0x273  48 8B 01              mov rax, [rcx]
+//   +0x276  4D 3B FE              cmp r15, r14          r14 = pocket_radio_emitter
+constexpr uint8_t kPrologue251[] = {0x48, 0x89, 0x4C, 0x24, 0x08, 0x55, 0x53, 0x56};
+constexpr size_t kSite251 = 0x26c;
+constexpr uint8_t kExpected251[] = {0x4C, 0x8B, 0xB9, 0xE0, 0x00, 0x00, 0x00, 0x48, 0x8B, 0x01, 0x4D, 0x3B, 0xFE};
+constexpr uint8_t kPatched251[] = {0x45, 0x31, 0xFF, 0x0F, 0x1F, 0x40, 0x00};  // xor r15d, r15d; nop
+
+struct Site
+{
+    const uint8_t* prologue;
+    size_t prologueLen;
+    size_t at;
+    const uint8_t* expected;
+    size_t expectedLen;
+    size_t patchAt;
+    const uint8_t* patch;
+    size_t patchLen;
+};
+constexpr Site kSites[] = {
+    {kPrologue, sizeof(kPrologue), kSite, kExpected, sizeof(kExpected), kPatchAt, kPatched, sizeof(kPatched)},
+    {kPrologue251, sizeof(kPrologue251), kSite251, kExpected251, sizeof(kExpected251), kSite251, kPatched251,
+     sizeof(kPatched251)},
+};
 
 // The connection thresholds the game passes to AK::SoundEngine::SetConnectionVolumeThresholds.
 constexpr float kSendThresholds[] = {-70.0f, -40.0f, -40.0f, -40.0f};
@@ -103,14 +131,23 @@ void Patch()
         Log("the radio manager's list-rebuild function did not resolve - nothing patched");
         return;
     }
-    if (std::memcmp(fn, kPrologue, sizeof(kPrologue)) != 0)
+    const Site* site = nullptr;
+    for (const auto& s : kSites)
+    {
+        if (std::memcmp(fn, s.prologue, s.prologueLen) == 0)
+        {
+            site = &s;
+            break;
+        }
+    }
+    if (!site)
     {
         Log("the resolved function does not start as expected - not this game build, nothing patched");
         return;
     }
-    if (std::memcmp(fn + kSite, kExpected, sizeof(kExpected)) == 0)
+    if (std::memcmp(fn + site->at, site->expected, site->expectedLen) == 0)
     {
-        if (!WriteBytes(fn + kPatchAt, kPatched, sizeof(kPatched)))
+        if (!WriteBytes(fn + site->patchAt, site->patch, site->patchLen))
         {
             Log("the patch site could not be made writable - nothing patched");
             return;
@@ -118,10 +155,10 @@ void Patch()
         Log("patched: the Radioport now counts like any other receiver when a station is measured");
         return;
     }
-    uint8_t already[sizeof(kExpected)];
-    std::memcpy(already, kExpected, sizeof(already));
-    std::memcpy(already + (kPatchAt - kSite), kPatched, sizeof(kPatched));
-    if (std::memcmp(fn + kSite, already, sizeof(already)) == 0)
+    uint8_t already[32];
+    std::memcpy(already, site->expected, site->expectedLen);
+    std::memcpy(already + (site->patchAt - site->at), site->patch, site->patchLen);
+    if (std::memcmp(fn + site->at, already, site->expectedLen) == 0)
     {
         Log("the patch is already in place - another copy of this plugin, or a mod carrying the same fix");
         return;
@@ -190,7 +227,7 @@ RED4EXT_C_EXPORT void RED4EXT_CALL Query(RED4ext::v1::PluginInfo* aInfo)
 {
     aInfo->name = L"RadioportDropoutFix";
     aInfo->author = L"Spuddeh";
-    aInfo->version = RED4EXT_V1_SEMVER(1, 3, 0);
+    aInfo->version = RED4EXT_V1_SEMVER(1, 4, 0);
     aInfo->runtime = RED4EXT_V1_RUNTIME_VERSION_INDEPENDENT;
     aInfo->sdk = RED4EXT_V1_SDK_VERSION_CURRENT;
 }
