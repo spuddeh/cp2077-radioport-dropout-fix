@@ -1,5 +1,8 @@
 # Changelog
 
+### [v1.4.0]
+- Game 2.51 support.
+
 ### [v1.3.0]
 - Fix: at low master volume the Radioport and the car radio no longer cut out when turned down or when gunfire or the police scanner is heard.
 - Fix: choosing a station in the station selection UI applies it once.

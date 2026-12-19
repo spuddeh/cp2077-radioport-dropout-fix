@@ -1,5 +1,16 @@
 # Changelog - Radioport Dropout Fix
 
+## [1.4.0] - 2026-12-19
+
+### Added
+- `plugin/src/Main.cpp`: game 2.51 support in the same DLL. 2.51 compares the receiver's tag four times, so the tag is
+  cleared as it is loaded (`mov r15, [rcx+0xe0]` at +0x26c becomes `xor r15d, r15d`). The send threshold patch is
+  unchanged.
+
+### Verified
+- 2.51, Kabuki, 200 s: the Radioport's station stayed in the list throughout, measured at 1.6 m, with 20 switched-off
+  cars tuned to it. 2.5: it kept its place with four other stations at 4.4 m and a second receiver 42 m away.
+
 ## [1.3.0] - 2026-11-23
 
 ### Fixed
