@@ -30,13 +30,18 @@ Picking a station in the station selection UI applied it twice, once on the butt
 At a very low master volume, the Radioport and the car radio cut out completely when turned down a notch, or when the police scanner or gunfire is heard, instead of getting quieter.
 
 The game drops any radio sound that falls below a set level, and at low master volume the radio sits right at that line. This mod lowers the line so the radio keeps playing and just gets quieter. Game 2.31 does not have this bug, so on 2.31 this fix does nothing.
+
+[color=#ffff00][size=4][b]Four stations at once[/b][/size][/color]
+The game stops at four radio stations playing at the same time, the four nearest to you. A radio on a fifth station is silent.
+
+This mod removes that limit, so every radio that is on nearby plays its own station. Traffic cars also choose from all their stations, where the game limits them to the ones already playing once there are four. You hear traffic radios with [url=https://www.nexusmods.com/cyberpunk2077/mods/34896]Audible Traffic Radios[/url]. This works on game 2.5 and 2.51. On 2.31 the limit stays.
 [line]
 [color=#ffff00][size=5][b]Optional: Radioport Off[/b][/size][/color]
 A separate optional file for players who never use the Radioport. It keeps the Radioport off for good: its button does nothing, holding it does not open the station list, and getting out of a car does not turn it on. It does not need the main file, only Redscript. To turn the Radioport back on, uninstall it.
 [line]
 [color=#ffff00][size=5][b]Requirements[/b][/size][/color]
 [list]
-[*]Game version 2.5 or 2.31[/*]
+[*]Game version 2.51, 2.5 or 2.31[/*]
 [*][url=https://www.nexusmods.com/cyberpunk2077/mods/2380]RED4ext[/url][/*]
 [*][url=https://www.nexusmods.com/cyberpunk2077/mods/1511]Redscript[/url][/*]
 [/list]
