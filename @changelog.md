@@ -13,6 +13,9 @@
 ### Verified
 - 2.51, Kabuki, 200 s: the Radioport's station stayed in the list throughout, measured at 1.6 m, with 20 switched-off
   cars tuned to it. 2.5: it kept its place with four other stations at 4.4 m and a second receiver 42 m away.
+- Station limit, with every car's radio on at Kabuki, 10 minutes a run. 2.51: 4 stations at once at most before, 6 after;
+  11 different stations heard before, 14 after. 19 placed radios on 2.51: 18 stations play, the 19th is Samizdat, which
+  the game does not play on world radios. 2.5: 4 at most before, 6 after.
 
 ## [1.3.0] - 2026-11-23
 
