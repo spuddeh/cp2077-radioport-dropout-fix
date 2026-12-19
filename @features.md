@@ -16,6 +16,11 @@
 - (1.3.0) Choosing a station in the station selection UI applies it once, with keyboard, pad or
   mouse, on foot and in a car. Redscript.
 
+- (1.4.0) Every station with a radio on plays at once, instead of the nearest four, and traffic cars pick from
+  their whole station list however many stations are playing. Game 2.5 and 2.51; 2.31 keeps the limit. Both
+  parts are written together or not at all.
+- (1.4.0) Game 2.51, in the same DLL as 2.5 and 2.31.
+
 ## Optional file: Radioport Off (1.0.0, ships beside 1.3.0)
 - Radioport Off: the Radioport stays off. Its button and hold do nothing and leaving a vehicle does
   not turn it on. Needs Redscript only, not the main mod. Metro ride radio left to the game.

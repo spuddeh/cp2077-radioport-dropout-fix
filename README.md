@@ -1,8 +1,8 @@
 # Radioport Fixes - Dropouts and Misc Fixes
 
-Fixes for vanilla Radioport bugs in Cyberpunk 2077 2.5 and 2.31: a RED4ext plugin that stops the Radioport
+Fixes for vanilla Radioport bugs in Cyberpunk 2077 2.51, 2.5 and 2.31: a RED4ext plugin that stops the Radioport
 going silent while a car or a world radio tuned to the same station is nearby and keeps the radios audible
-at low master volume, and redscript fixes for the Radioport playing quieter and muffled after getting out
+at low master volume and lets more than four stations play at once, and redscript fixes for the Radioport playing quieter and muffled after getting out
 of a vehicle, for the station selection UI keeping an old song name on foot, and for a station pick being
 applied twice. An optional file, Radioport Off, keeps the Radioport off for good.
 
@@ -83,6 +83,20 @@ completely. Game 2.31 sets no connection thresholds.
 
 The plugin changes the user-defined send threshold to -96 dB, the voice threshold, before the sound engine
 starts. It patches the read-only array only where exactly one copy exists, and leaves the game alone otherwise.
+
+## Four stations at once
+
+### The limit
+
+Four stations can play at the same time, the four whose nearest receiver is closest to you; a radio on a
+fifth station is silent. Traffic cars have a matching rule: with four stations playing, a car that turns its
+radio on picks only from those four.
+
+### The change
+
+Every station with a radio on plays, and traffic cars pick from their whole list. Two small changes in the game's
+code, written together or not at all. Traffic radios are heard with
+[Audible Traffic Radios](https://www.nexusmods.com/cyberpunk2077/mods/34896). Game 2.5 and 2.51; 2.31 keeps the limit.
 
 ## Radioport Off (optional)
 

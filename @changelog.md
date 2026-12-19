@@ -6,6 +6,9 @@
 - `plugin/src/Main.cpp`: game 2.51 support in the same DLL. 2.51 compares the receiver's tag four times, so the tag is
   cleared as it is loaded (`mov r15, [rcx+0xe0]` at +0x26c becomes `xor r15d, r15d`). The send threshold patch is
   unchanged.
+- `plugin/src/Main.cpp` (T139): `PatchStationLimit`. The station update's "is this station in the nearest-four list" check
+  answers yes for every station, and the 4 in `RadioSystem::GetRandomStation`, past which a traffic car picks only
+  from stations already playing, becomes 100. Game 2.5 and 2.51. 2.31's picker differs, so it is left alone.
 
 ### Verified
 - 2.51, Kabuki, 200 s: the Radioport's station stayed in the list throughout, measured at 1.6 m, with 20 switched-off

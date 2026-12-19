@@ -34,6 +34,13 @@
 // array is patched only where exactly one copy of it exists in the exe's read-only data; game 2.31
 // sets no connection thresholds and has no copy.
 
+//
+// **A third change lifts the four-station limit.** A station plays only when its update finds it in the list of
+// the nearest four; the answer becomes yes for every station, so any station with a radio on plays. The list
+// itself is untouched, because the game also reads it for the nearest station. A traffic car picking a station
+// has a limit of its own: with four playing it picks only from those. That four becomes 100. The two go
+// together, as either alone leaves traffic on the same few stations: both sites match or neither is written.
+
 #include <Windows.h>
 #include <RED4ext/RED4ext.hpp>
 
@@ -89,6 +96,39 @@ constexpr Site kSites[] = {
 constexpr float kSendThresholds[] = {-70.0f, -40.0f, -40.0f, -40.0f};
 constexpr size_t kUserSendIndex = 2;
 constexpr float kUserSendThreshold = -96.0f;
+
+// The station's silent predicate, the list check's only caller, and the traffic car's station picker.
+constexpr uint32_t kHashSilentPredicate = 2590772874;
+constexpr uint32_t kHashRandomStation = 68099298;
+constexpr uint8_t kPickLimit = 100;
+
+// The list check on 2.5 is a function of its own, called at +0x8a of the predicate. It is followed from there:
+// 2.51 has no such function, and resolving a hash a game build lacks can end the game.
+constexpr uint8_t kPredicatePrologue[] = {0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x6C};
+constexpr size_t kListCheckCall = 0x8a;
+//   +0x4f  41 B0 01  mov r8b, 1    found
+//   +0x52  41 8A C0  mov al, r8b   the answer; becomes mov al, 1
+constexpr size_t kListCheckAt = 0x4f;
+constexpr uint8_t kListCheck[] = {0x41, 0xB0, 0x01, 0x41, 0x8A, 0xC0};
+constexpr size_t kListCheckPatchAt = 3;
+constexpr uint8_t kListCheckPatched[] = {0xB0, 0x01, 0x90};  // mov al, 1; nop
+//   +0xea  1B DB     sbb ebx, ebx
+//   +0xec  83 C3 04  add ebx, 4    the limit
+constexpr size_t kPickAt = 0xea;
+constexpr uint8_t kPick[] = {0x1B, 0xDB, 0x83, 0xC3, 0x04};
+
+// 2.51 has the list check inside the predicate.
+//   +0x101  75 F2     jne           the list walk's loop
+//   +0x103  32 C0     xor al, al    not found; becomes mov al, 1
+//   +0x105  84 C0     test al, al
+constexpr uint8_t kPredicatePrologue251[] = {0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x74};
+constexpr size_t kListCheckAt251 = 0x101;
+constexpr uint8_t kListCheck251[] = {0x75, 0xF2, 0x32, 0xC0, 0x84, 0xC0};
+constexpr size_t kListCheckPatchAt251 = 2;
+constexpr uint8_t kListCheckPatched251[] = {0xB0, 0x01};  // mov al, 1
+constexpr size_t kPickAt251 = 0x1b4;
+constexpr uint8_t kPick251[] = {0x1B, 0xC0, 0x83, 0xC0, 0x04};  // sbb eax, eax; add eax, 4
+constexpr size_t kPickPatchAt = 4;
 
 const RED4ext::v1::Sdk* g_sdk = nullptr;
 RED4ext::v1::PluginHandle g_handle = nullptr;
@@ -221,6 +261,57 @@ void PatchSendThreshold()
     }
     Log("patched: a radio's send is kept down to -96 dB, so it stays audible at low master volume");
 }
+
+void PatchStationLimit()
+{
+    const auto predicate = reinterpret_cast<uint8_t*>(ResolveByHash(kHashSilentPredicate));
+    const auto picker = reinterpret_cast<uint8_t*>(ResolveByHash(kHashRandomStation));
+    uint8_t* check = nullptr;
+    uint8_t* pick = nullptr;
+    size_t checkPatchAt = 0;
+    const uint8_t* checkPatch = nullptr;
+    size_t checkPatchLen = 0;
+    if (predicate && picker && std::memcmp(predicate, kPredicatePrologue251, sizeof(kPredicatePrologue251)) == 0)
+    {
+        check = predicate + kListCheckAt251;
+        pick = picker + kPickAt251;
+        checkPatchAt = kListCheckPatchAt251;
+        checkPatch = kListCheckPatched251;
+        checkPatchLen = sizeof(kListCheckPatched251);
+        if (std::memcmp(check, kListCheck251, sizeof(kListCheck251)) != 0 ||
+            std::memcmp(pick, kPick251, sizeof(kPick251)) != 0)
+        {
+            check = nullptr;
+        }
+    }
+    else if (predicate && picker && std::memcmp(predicate, kPredicatePrologue, sizeof(kPredicatePrologue)) == 0 &&
+             predicate[kListCheckCall] == 0xE8)
+    {
+        int32_t rel = 0;
+        std::memcpy(&rel, predicate + kListCheckCall + 1, sizeof(rel));
+        check = predicate + kListCheckCall + 5 + rel + kListCheckAt;
+        pick = picker + kPickAt;
+        checkPatchAt = kListCheckPatchAt;
+        checkPatch = kListCheckPatched;
+        checkPatchLen = sizeof(kListCheckPatched);
+        if (std::memcmp(check, kListCheck, sizeof(kListCheck)) != 0 || std::memcmp(pick, kPick, sizeof(kPick)) != 0)
+        {
+            check = nullptr;
+        }
+    }
+    if (!check)
+    {
+        Log("the station limit does not hold the expected bytes - four stations at once, as the game has it");
+        return;
+    }
+    if (!WriteBytes(check + checkPatchAt, checkPatch, checkPatchLen) ||
+        !WriteBytes(pick + kPickPatchAt, &kPickLimit, sizeof(kPickLimit)))
+    {
+        Log("the station limit could not be made writable - not every part of it is lifted");
+        return;
+    }
+    Log("patched: every station with a radio on plays, not only the nearest four");
+}
 } // namespace
 
 RED4EXT_C_EXPORT void RED4EXT_CALL Query(RED4ext::v1::PluginInfo* aInfo)
@@ -246,6 +337,7 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle aHandle,
         g_handle = aHandle;
         Patch();
         PatchSendThreshold();
+        PatchStationLimit();
     }
     return true;
 }
